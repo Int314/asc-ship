@@ -1,0 +1,30 @@
+{
+  "name": "asc-ship",
+  "version": "0.1.0",
+  "description": "One config, one command per stage: prepare, build, upload and submit an iOS app with the App Store Connect CLI, plus a read-only MCP server.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "asc-ship": "dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc",
+    "prepare": "tsc",
+    "test": "tsc && bash test/release.test.sh"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.5.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.5.0",
+    "@types/node": "26.6.11",
+    "typescript": "7.0.2"
+  }
+}
