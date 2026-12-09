@@ -69,6 +69,7 @@ export function replaceChangesSection(notes: string, version: string, changesTex
 /**
  * The request body that writes `source`'s review information (demo account included) with a
  * new WHAT CHANGED section, either onto an existing review detail or as a new one.
+ * `baseNotes` replaces the source's notes text (the rest of the source is kept); null keeps it.
  * The result holds secrets: send it only on stdin.
  */
 export function reviewDetailBody(
@@ -76,9 +77,10 @@ export function reviewDetailBody(
     version: string,
     changesText: string,
     target: { existingId: string } | { versionId: string },
+    baseNotes: string | null,
 ): string {
     if (!source) fail('The previous version has no review information');
-    const notes = typeof source.attributes.notes === 'string' ? source.attributes.notes : '';
+    const notes = baseNotes ?? (typeof source.attributes.notes === 'string' ? source.attributes.notes : '');
     const attributes = { ...source.attributes, notes: replaceChangesSection(notes, version, changesText) };
     const data: Record<string, unknown> = { type: 'appStoreReviewDetails', attributes };
     if ('existingId' in target) data.id = target.existingId;

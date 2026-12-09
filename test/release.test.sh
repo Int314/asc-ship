@@ -584,6 +584,47 @@ reset_case; reject notes "$VERSION"; said 'notes requires --changes <file>'; abs
 reset_case; reject notes "$VERSION" --changes "$TEST_ROOT/changes.txt"; said 'the version has no review information'; absent 'api PATCH'; pass 'notes refuses a version without review information'
 reset_case; export EXISTING_DETAIL=1; ok notes "$VERSION" --changes "$TEST_ROOT/changes.txt" --dry-run; absent 'api PATCH'; said '+ asc api PATCH /v1/appStoreReviewDetails/new-detail --confirm --body-file -'; no_leak dry-notes; pass 'dry notes writes nothing'
 
+# --- reviewNotes: the notes text comes from a file in the repository ---------------------------
+cp "$REPO/asc-ship.config.json" "$TEST_ROOT/config.bak"
+set_review_notes() { python3 - "$REPO/asc-ship.config.json" "$1" <<'PY'
+import json, sys
+p = sys.argv[1]; d = json.load(open(p)); d['reviewNotes'] = sys.argv[2]; json.dump(d, open(p, 'w'))
+PY
+}
+set_review_notes store/review-notes.md
+printf '1. HOW TO REVIEW\nFrom the repo.\n\n\n' > "$REPO/store/review-notes.md"
+reset_case; prep || { cat "$TEST_ROOT/output"; exit 1; }
+python3 - "$BODY" "$VERSION" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))['data']['attributes']
+assert d['notes'] == 'WHAT CHANGED IN ' + sys.argv[2] + '\nNew fixes.\nSecond line.\n\n1. HOW TO REVIEW\nFrom the repo.', repr(d['notes'])
+assert d['demoAccountName'] == 'demo@example.test' and d['demoAccountPassword'] == 'fixture-password-9f3a' and d['contactEmail'] == 'review@example.test'
+PY
+if grep -q 'Keep before' "$BODY"; then echo 'previous notes leaked into the body' >&2; exit 1; fi; no_leak prepare-review-notes
+pass 'prepare with reviewNotes takes the notes text from the file and still copies the other review fields'
+printf 'Intro.\n\nWHAT CHANGED IN 1.0\nOld from the file.\n\nOutro.\n' > "$REPO/store/review-notes.md"
+reset_case; prep || { cat "$TEST_ROOT/output"; exit 1; }
+python3 -c "import json,sys; n=json.load(open(sys.argv[1]))['data']['attributes']['notes']; assert n == 'Intro.\n\nWHAT CHANGED IN $VERSION\nNew fixes.\nSecond line.\n\nOutro.', repr(n)" "$BODY"
+pass 'prepare with reviewNotes replaces the WHAT CHANGED section of the file in place'
+reset_case; export EXISTING_DETAIL=1; ok notes "$VERSION" --changes "$TEST_ROOT/changes.txt"
+python3 -c "import json,sys; n=json.load(open(sys.argv[1]))['data']['attributes']['notes']; assert n == 'Intro.\n\nWHAT CHANGED IN $VERSION\nNew fixes.\nSecond line.\n\nOutro.', repr(n)" "$BODY"
+if grep -q 'Old\.' "$BODY"; then echo 'existing notes leaked into the body' >&2; exit 1; fi; present 'api PATCH /v1/appStoreReviewDetails/new-detail --confirm --body-file -'; no_leak notes-review-notes
+pass 'notes with reviewNotes uses the file, not the existing notes'
+rm "$REPO/store/review-notes.md"
+reset_case; reject prepare "$VERSION" --release-type MANUAL --changes "$TEST_ROOT/changes.txt" "${WN[@]}"; said 'file not found: store/review-notes.md'; absent asc; pass 'prepare with a missing reviewNotes file stops before any asc call'
+reset_case; export EXISTING_DETAIL=1; reject notes "$VERSION" --changes "$TEST_ROOT/changes.txt"; said 'file not found: store/review-notes.md'; absent asc; pass 'notes with a missing reviewNotes file stops before any asc call'
+reset_case; reject prepare "$VERSION" --release-type MANUAL --changes "$TEST_ROOT/changes.txt" "${WN[@]}" --dry-run; said 'file not found: store/review-notes.md'; absent asc; pass 'a dry run reads the reviewNotes file too'
+printf ' \n\t\n' > "$REPO/store/review-notes.md"
+reset_case; reject prepare "$VERSION" --release-type MANUAL --changes "$TEST_ROOT/changes.txt" "${WN[@]}"; said 'review notes file is blank: store/review-notes.md'; absent asc; pass 'prepare with a blank reviewNotes file stops before any asc call'
+reset_case; export EXISTING_DETAIL=1; reject notes "$VERSION" --changes "$TEST_ROOT/changes.txt"; said 'review notes file is blank: store/review-notes.md'; absent asc; pass 'notes with a blank reviewNotes file stops before any asc call'
+python3 -c "print('x' * 3990)" > "$REPO/store/review-notes.md"
+reset_case; reject prepare "$VERSION" --release-type MANUAL --changes "$TEST_ROOT/changes.txt" "${WN[@]}"; said 'Review notes exceed 4000 characters'; absent asc; pass 'too long reviewNotes file stops before any asc call'
+for bad in /etc/notes.md ../notes.md store/../../notes.md; do
+    set_review_notes "$bad"; reset_case; reject build "$VERSION"; said 'reviewNotes: must be a path inside the repository'; absent asc; absent git
+    pass "reviewNotes must stay inside the repository: $bad"
+done
+cp "$TEST_ROOT/config.bak" "$REPO/asc-ship.config.json"; rm -f "$REPO/store/review-notes.md"
+
 # --- status ------------------------------------------------------------------------------------
 reset_case; ok status "$VERSION" --json
 python3 -c "import json,sys; d=json.load(open(sys.argv[1])); assert d == {'version':'$VERSION','state':'PREPARE_FOR_SUBMISSION','releaseType':'MANUAL','build':'42','reviewSubmission':'WAITING_FOR_REVIEW'}, d" "$TEST_ROOT/output"

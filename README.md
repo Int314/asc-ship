@@ -118,6 +118,7 @@ is present.
 | `prepare.hooks` | `beforeCreate`, `afterCreate`, `afterApply` commands. Placeholders: `{root}` `{version}` `{metadataDir}`; environment: `ASC_SHIP_ROOT`, `ASC_SHIP_APP_ID`, `ASC_SHIP_VERSION`, `ASC_SHIP_METADATA_DIR`, `ASC_SHIP_WHATS_NEW` (JSON). Hooks are writes: skipped in dry runs |
 | `prepare.screenshots` | Validate and upload screenshots per locale; `keepInherited` locales must keep the previous version's screenshots byte for byte |
 | `prepare.ageRating` | Age rating answers set on the editable app info when they differ |
+| `reviewNotes` | Path of a file in the repository whose text becomes the review notes, instead of the previous version's notes. Contact details and the demo account are still carried over from the previous version, so they never need to be in the repo. asc-ship keeps managing the `WHAT CHANGED IN x.y` section (inserted at the top or replaced in place) |
 | `reviewAccount.signInUrl` | `submit` posts `{"passcode": <demo account password>}` here and needs HTTP 200 with a `ticket` |
 | `sentry` | Upload dSYMs after the TestFlight upload |
 

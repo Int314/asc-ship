@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import {
     ageRatingDeclaration,
@@ -11,9 +11,9 @@ import {
     type VersionRow,
 } from '../asc.js';
 import { fill } from '../config.js';
-import type { Context } from '../context.js';
+import { readRepoFile, readReviewNotes, type Context } from '../context.js';
 import { fail, ReleaseError } from '../errors.js';
-import { body, changes as checkChanges, checkForbidden, reviewDetailBody, type TextInput } from '../text.js';
+import { body, changes as checkChanges, checkForbidden, replaceChangesSection, reviewDetailBody, type TextInput } from '../text.js';
 
 export const RELEASE_TYPES = ['MANUAL', 'AFTER_APPROVAL', 'SCHEDULED'] as const;
 
@@ -46,6 +46,9 @@ export function prepare(ctx: Context, input: PrepareInput): void {
         for (const file of rule.files ?? []) texts.push([file, readRepoFile(root, file)]);
         checkForbidden(rule, texts);
     }
+    const baseNotes = readReviewNotes(ctx);
+    // Too-long notes stop here, before any App Store Connect call.
+    if (baseNotes !== null) replaceChangesSection(baseNotes, version, changesText);
 
     requireAscVersion(run);
     const versions = listVersions(run, app);
@@ -63,7 +66,7 @@ export function prepare(ctx: Context, input: PrepareInput): void {
     // stays in memory and reaches asc on stdin; write responses echo it, so they are dropped.
     const sourceDetail = reviewDetail(run, source.id!);
     // Build the body once now so that bad notes stop before any write.
-    reviewDetailBody(sourceDetail, version, changesText, { versionId: 'NEW_VERSION_ID' });
+    reviewDetailBody(sourceDetail, version, changesText, { versionId: 'NEW_VERSION_ID' }, baseNotes);
     const screenshots = options.screenshots;
     const inherited = (screenshots?.keepInherited ?? []).map((locale) => ({
         locale,
@@ -134,11 +137,11 @@ export function prepare(ctx: Context, input: PrepareInput): void {
     runHook(options.hooks?.afterApply);
 
     let existingId: string | null = null;
-    let request = reviewDetailBody(sourceDetail, version, changesText, { versionId: 'NEW_VERSION_ID' });
+    let request = reviewDetailBody(sourceDetail, version, changesText, { versionId: 'NEW_VERSION_ID' }, baseNotes);
     if (!run.dryRun) {
         const created = findVersion(run, app, version) ?? fail(`version ${version} is missing after it was created`);
         existingId = reviewDetail(run, created.id!)?.id ?? null;
-        request = reviewDetailBody(sourceDetail, version, changesText, existingId ? { existingId } : { versionId: created.id! });
+        request = reviewDetailBody(sourceDetail, version, changesText, existingId ? { existingId } : { versionId: created.id! }, baseNotes);
     }
     const write = existingId
         ? ['asc', 'api', 'PATCH', `/v1/appStoreReviewDetails/${existingId}`, '--confirm', '--body-file', '-']
@@ -203,12 +206,4 @@ function updateAgeRating(ctx: Context, answers: Record<string, unknown> | undefi
     }
     const request = JSON.stringify({ data: { type: 'ageRatingDeclarations', id, attributes: answers } });
     run.write(['asc', 'api', 'PATCH', `/v1/ageRatingDeclarations/${id}`, '--confirm', '--body', request], { discardStdout: true });
-}
-
-function readRepoFile(root: string, file: string): string {
-    try {
-        return readFileSync(path.join(root, file), 'utf8');
-    } catch {
-        return fail(`file not found: ${file}`);
-    }
 }

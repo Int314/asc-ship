@@ -92,6 +92,7 @@ export const configSchema = z.strictObject({
             ageRating: z.record(z.string().regex(/^[a-zA-Z]+$/), z.union([z.boolean(), z.string(), z.null()])).optional(),
         })
         .optional(),
+    reviewNotes: relativePath.optional(),
     reviewAccount: z.strictObject({ signInUrl: z.url({ protocol: /^https?$/ }) }).optional(),
     sentry: z.strictObject({ org: z.string().min(1), project: z.string().min(1) }).optional(),
 });
