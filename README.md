@@ -24,6 +24,18 @@ asc-ship submit 1.2 42
 - **status** and **check** only read. Both take `--json`; `check` exits non-zero when submit
   would stop.
 
+## Why
+
+- **Catches a common rejection before you submit.** `submit` and `check` read the demo account
+  password from the review information in App Store Connect (the value the reviewer will type)
+  and sign in with it against your production server. A stale password stops the submission
+  instead of costing a review cycle. The password is never printed, logged or written to disk.
+- **An AI assistant can look, but cannot ship.** The bundled MCP server exposes read-only tools
+  only: review status, preflight checks, builds, and a dry-run plan. Submitting stays a command
+  a person runs.
+- **One config per app instead of a copied script.** Features switch on by the presence of a
+  key; app-specific steps are hooks.
+
 Every command that changes something is printed first as `+ cmd` (quoted like bash `printf %q`,
 so it can be pasted into a shell). `--dry-run` prints them and runs none; reads still run, so a
 dry run validates against App Store Connect.
@@ -33,7 +45,7 @@ dry run validates against App Store Connect.
 asc-ship is not on npm yet. Run it from GitHub, pinned to a commit:
 
 ```
-npx github:<owner>/asc-ship#<commit> --help
+npx github:Int314/asc-ship#<commit> --help
 ```
 
 Requirements: Node.js 22 or later, `asc` 6.5.3, Xcode, git; `xcodegen` and `sentry-cli` when
@@ -45,7 +57,7 @@ A thin wrapper in the app repository keeps the version pinned:
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-exec npx --yes github:<owner>/asc-ship#<commit> "$@"
+exec npx --yes github:Int314/asc-ship#<commit> "$@"
 ```
 
 ## Credentials
@@ -138,7 +150,7 @@ command lines. Nothing is logged.
 Example client config:
 
 ```json
-{ "mcpServers": { "asc-ship": { "command": "npx", "args": ["--yes", "github:<owner>/asc-ship#<commit>", "mcp", "--app", "demo=/path/to/demo"] } } }
+{ "mcpServers": { "asc-ship": { "command": "npx", "args": ["--yes", "github:Int314/asc-ship#<commit>", "mcp", "--app", "demo=/path/to/demo"] } } }
 ```
 
 ## Development
